@@ -1,7 +1,5 @@
 <p align="center"><img src="img/logo.svg" alt="Bastião" width="380"></p>
 
-<h1 align="center">Bastião</h1>
-
 <p align="center">
   Cofre de cifra entre serviços: nenhum serviço tem a chave de outro e nada trafega em texto puro.
 </p>
