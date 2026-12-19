@@ -1,0 +1,70 @@
+# Bastião — cofre de cifra entre serviços (PLANO.md).
+#
+# Isolamento:
+#   - nenhuma porta publicada no host (não existe "ports:" aqui, de propósito);
+#   - rede bastiao_net interna (sem internet) e com a ponte sem IP no host
+#     (gateway_mode_ipv4=isolated): nem o host alcança o Bastião; só containers da rede;
+#   - imagem scratch, uid 65532, raiz só leitura, sem capabilities, sem novos privilégios;
+#   - administração só por `docker exec bastiao /bastiao ...` (socket unix no tmpfs).
+#
+# Serviços entram na rede declarando-a como externa:
+#   networks: { bastiao: { external: true, name: bastiao_net } }
+
+name: bastiao
+
+services:
+  bastiao:
+    image: bastiao:${BASTIAO_VERSAO:-dev}
+    build:
+      context: .
+      target: bastiao
+      args:
+        VERSAO: ${BASTIAO_VERSAO:-dev}
+    container_name: bastiao
+    command: ["servir"]
+    user: "65532:65532"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs:
+      - /tmp:size=8m,mode=1777
+      - /run/bastiao:size=1m,mode=0700,uid=65532,gid=65532
+    pids_limit: 64
+    mem_limit: 256m
+    cpus: 1
+    init: true
+    restart: unless-stopped
+    environment:
+      BASTIAO_LOG: ${BASTIAO_LOG:-info}
+    networks:
+      bastiao:
+        aliases: [bastiao]
+    volumes:
+      - dados:/dados
+      - chaves:/chaves
+    healthcheck:
+      test: ["CMD", "/bastiao", "saude"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+      start_interval: 1s
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+
+networks:
+  bastiao:
+    name: bastiao_net
+    internal: true
+    enable_ipv6: false
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
+
+volumes:
+  dados:
+    name: bastiao_dados
+  chaves:
+    name: bastiao_chaves

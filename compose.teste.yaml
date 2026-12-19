@@ -1,0 +1,66 @@
+# Ambiente de teste de ponta a ponta: Bastião + dois serviços de exemplo (servico-a e servico-b),
+# todos na rede interna bastiao_teste_net. Usado por scripts/teste-ponta-a-ponta.sh.
+# Não interfere no Bastião de produção (outro projeto, outra rede, outros volumes).
+
+name: bastiao-teste
+
+x-servico: &servico
+  image: bastiao-exemplo:dev
+  build:
+    context: .
+    target: exemplo
+  command: ["servir"]
+  user: "65532:65532"
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  tmpfs: ["/tmp:size=4m,mode=1777"]
+  pids_limit: 32
+  mem_limit: 64m
+  init: true
+  networks: [bastiao]
+
+services:
+  bastiao:
+    extends:
+      file: compose.yaml
+      service: bastiao
+    container_name: bastiao-teste
+
+  servico-a:
+    <<: *servico
+    container_name: bastiao-teste-a
+    environment:
+      EXEMPLO_NOME: servico-a
+      BASTIAO_URL: http://bastiao:8080
+      BASTIAO_CHAVE_PUBLICA: ${BASTIAO_CHAVE_PUBLICA:-}
+      BASTIAO_CHAVE_PRIVADA: /dados/chave
+    volumes: ["dados-a:/dados"]
+
+  servico-b:
+    <<: *servico
+    container_name: bastiao-teste-b
+    environment:
+      EXEMPLO_NOME: servico-b
+      BASTIAO_URL: http://bastiao:8080
+      BASTIAO_CHAVE_PUBLICA: ${BASTIAO_CHAVE_PUBLICA:-}
+      BASTIAO_CHAVE_PRIVADA: /dados/chave
+    volumes: ["dados-b:/dados"]
+
+networks:
+  bastiao:
+    name: bastiao_teste_net
+    internal: true
+    enable_ipv6: false
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
+
+volumes:
+  dados:
+    name: bastiao_teste_dados
+  chaves:
+    name: bastiao_teste_chaves
+  dados-a:
+    name: bastiao_teste_dados_a
+  dados-b:
+    name: bastiao_teste_dados_b

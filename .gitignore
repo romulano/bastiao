@@ -1,0 +1,8 @@
+/bastiao
+*.db
+*.db-wal
+*.db-shm
+.env
+*.backup
+*.chave
+/exemplo
